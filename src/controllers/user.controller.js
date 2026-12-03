@@ -184,7 +184,7 @@ const logoutUser = asyncHandler(async (req, res) => {
         req.user?._id, {
             $set: { refreshToken: undefined }
         },
-        {new: true},
+        {returnDocument: "after"},
     );
     const cookieOptions = {
         httpOnly: true,
@@ -308,7 +308,7 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
             email, 
             fullname 
         } },
-        { new: true }
+        { returnDocument: "after" }
     ).select("-password");
 
     if(!user){
@@ -342,7 +342,7 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
     const user = await User.findByIdAndUpdate(
         req.user?._id,
         { $set: { avatar: avatar.url } },
-        { new: true }
+        { returnDocument: "after" }
         ).select("-password");
 
     if(!user){
@@ -374,7 +374,7 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
     const user = await User.findByIdAndUpdate(
         req.user?._id,
         { $set: { coverImage: coverImage.url } },
-        { new: true }
+        { returnDocument: "after" }
     ).select("-password");
     if(!user){
         throw new ApiError(404, "User not found");

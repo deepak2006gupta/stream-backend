@@ -1,57 +1,19 @@
-import dotenv from "dotenv"
-import connectDB from "./db/index.js"
-import { app } from "./app.js";
+import dotenv from "dotenv";
 
-dotenv.config({ path: "./.env" })
+dotenv.config({ path: "./.env" });
 
-connectDB()
-.then(() =>{
-    app.listen(process.env.PORT || 8000, () => {
-        console.log(`Server is running on port ${process.env.PORT || 8000}`);
-    })
-})
-.catch((err) => {
-    console.log(`Mongo DB CONNECTION FAILED: ${err}`);
-})
+// Import application modules only after loading environment variables
+const { app } = await import("./app.js");
+const { default: connectDB } = await import("./db/index.js");
 
+const PORT = process.env.PORT || 8000;
 
+// Start HTTP server independently of database connection
+app.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+});
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/*
-
-import express from "express"
-
-const app = express()
-
-(async () => {
-    try {
-        await mongoose.connect(`${process.env.MONGODB_URI}/${DB_NAME}`)
-        app.on("error", (err) => {
-            console.error("ERROR: ", error)
-            throw err
-        })
-        app.listen(process.env.PORT, () => {
-            console.log(`Server is running on port ${process.env.PORT}`)
-        })
-    }catch (error) {
-        console.error("ERROR: ",error)
-        throw err
-    }
-})()
-
-*/
+// Connect to MongoDB independently
+connectDB().catch((error) => {
+    console.error("Application started, but MongoDB is unavailable.");
+});
