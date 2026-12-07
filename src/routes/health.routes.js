@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import mongoose from "mongoose";
 
@@ -13,23 +14,26 @@ router.get("/", (req, res) => {
     });
 });
 
-// Readiness check: Is the application ready to serve requests?
+// Readiness check: Can the application serve requests?
 router.get("/ready", (req, res) => {
+    const isShuttingDown = req.app.locals.isShuttingDown === true;
     const isDatabaseConnected = mongoose.connection.readyState === 1;
 
-    if (!isDatabaseConnected) {
+    if (isShuttingDown || !isDatabaseConnected) {
         return res.status(503).json({
-            status: "not_ready",
-            database: "disconnected",
-            message: "Database connection is not ready"
+            status: isShuttingDown ? "shutting_down" : "not_ready",
+            database: isDatabaseConnected ? "connected" : "disconnected",
+            message: isShuttingDown
+                ? "Application is shutting down"
+                : "Database connection is not ready"
         });
     }
+
     return res.status(200).json({
         status: "ready",
         database: "connected",
         message: "VidStream API is ready to serve requests"
     });
-    
 });
 
 export default router;
