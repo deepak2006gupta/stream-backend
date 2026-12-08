@@ -1,58 +1,248 @@
-# StreamMe Backend - A YouTube-like Application Backend
 
-This is the backend service for a video-sharing platform, providing functionalities similar to YouTube. It handles user authentication, data management, and file uploads.
-## ✨ Features
+# StreamMe Backend
 
-*   **User Authentication**: Secure user registration and login.
-*   **JWT Support**: Uses JSON Web Tokens (Access and Refresh Tokens) for authentication.
-*   **Image Uploads**: Supports uploading user avatars and cover images to Cloudinary.
-*   **Cookie-based Sessions**: Manages user sessions by sending tokens in secure, HTTP-only cookies.
-*   **User Profile Management**: Allows users to view and update their profile information.
+A scalable, production-oriented REST API backend for a YouTube-like video-sharing platform. Built with Node.js, Express, and MongoDB, StreamMe provides authentication, user profile management, media uploads, database resilience, and application health monitoring.
 
-## 🛠️ Technologies Used
+## Features
 
-*   **Node.js**: JavaScript runtime environment.
-*   **Express.js**: Web framework for Node.js.
-*   **MongoDB**: NoSQL database for storing user data.
-*   **Mongoose**: Object Data Modeling (ODM) library for MongoDB.
-*   **Cloudinary**: Cloud-based service for image and video management.
-*   **JWT (JSON Web Token)**: For creating access and refresh tokens.
-*   **bcrypt**: Library for hashing passwords.
-*   **cookie-parser**: Middleware to parse cookie header.
+### Authentication & User Management
+- Secure user registration and login.
+- JWT-based authentication using access and refresh tokens.
+- HTTP-only cookie-based token management.
+- Password hashing using bcrypt.
+- User profile retrieval and updates.
+- Avatar and cover image uploads using Cloudinary.
 
-## 🚀 Getting Started
+### Database Resilience
+- Automatic MongoDB reconnection with exponential backoff.
+- Configurable retry intervals and maximum retry delays.
+- Graceful cancellation of pending retries during shutdown.
+- Cleanup of late database connections during application shutdown.
+- Configurable MongoDB server selection timeout.
+
+### Health Monitoring
+- **Liveness Check:** Verifies that the application process is running.
+- **Readiness Check:** Verifies database connectivity and application readiness.
+- Returns appropriate HTTP status codes for health checks.
+
+### Graceful Shutdown
+- Handles `SIGINT` and `SIGTERM` signals.
+- Stops accepting new HTTP requests during shutdown.
+- Allows in-flight requests to complete.
+- Forces server closure after the configured timeout.
+- Properly disconnects the MongoDB connection.
+
+### Testing
+- Automated tests using Vitest.
+- HTTP endpoint testing using Supertest.
+- Database connection and recovery tests.
+- Health check and authentication route tests.
+
+## Technology Stack
+
+| Category | Technologies |
+|---|---|
+| Runtime | Node.js |
+| Backend Framework | Express.js |
+| Database | MongoDB |
+| ODM | Mongoose |
+| Authentication | JWT |
+| Password Security | bcrypt |
+| Media Storage | Cloudinary |
+| Middleware | CORS, cookie-parser |
+| Testing | Vitest, Supertest, MongoMemoryServer |
+
+## Project Structure
+
+```text
+stream-backend/
+├── public/
+├── src/
+│   ├── controllers/
+│   ├── db/
+│   │   └── index.js
+│   ├── middlewares/
+│   ├── models/
+│   ├── routes/
+│   │   └── health.routes.js
+│   ├── utils/
+│   ├── app.js
+│   └── index.js
+├── tests/
+│   ├── auth.routes.test.js
+│   ├── db.connection.test.js
+│   └── health.routes.test.js
+├── .env
+├── .gitignore
+└── package.json
+```
+
+## Getting Started
 
 ### Prerequisites
 
-Make sure you have Node.js and npm installed on your machine. You will also need a MongoDB database and a Cloudinary account.
+Make sure you have:
+
+- Node.js installed.
+- npm installed.
+- A MongoDB database (local or MongoDB Atlas).
+- A Cloudinary account.
 
 ### Installation
 
-1.  Clone the repository:
-    ```sh
-    git clone <your-repository-url>
-    ```
-2.  Navigate to the project directory:
-    ```sh
-    cd Chai-Backend
-    ```
-3.  Install the dependencies:
-    ```sh
-    npm install
-    ```
-4.  Create a `.env` file in the root directory and add the following environment variables:
-    ```env
-    MONGODB_URI=<your_mongodb_connection_string>
-    CORS_ORIGIN=*
-    ACCESS_TOKEN_SECRET=<your_access_token_secret>
-    ACCESS_TOKEN_EXPIRY=1d
-    REFRESH_TOKEN_SECRET=<your_refresh_token_secret>
-    REFRESH_TOKEN_EXPIRY=10d
-    CLOUDINARY_CLOUD_NAME=<your_cloudinary_cloud_name>
-    CLOUDINARY_API_KEY=<your_cloudinary_api_key>
-    CLOUDINARY_API_SECRET=<your_cloudinary_api_secret>
-    ```
-5.  Start the server:
-    ```sh
-    npm run dev
-    ```
+**1. Clone the repository**
+
+```bash
+git clone https://github.com/deepak2006gupta/stream-backend.git
+```
+
+**2. Navigate to the project directory**
+
+```bash
+cd stream-backend
+```
+
+**3. Install dependencies**
+
+```bash
+npm install
+```
+
+**4. Configure environment variables**
+
+Create a `.env` file in the project root:
+
+```env
+# Application
+PORT=8000
+CORS_ORIGIN=*
+
+# MongoDB
+MONGODB_URI=<your_mongodb_connection_string>
+
+# Database Resilience
+DB_RETRY_DELAY_MS=1000
+DB_MAX_RETRY_DELAY_MS=30000
+DB_SERVER_SELECTION_TIMEOUT_MS=5000
+
+# Graceful Shutdown
+SHUTDOWN_TIMEOUT_MS=10000
+
+# JWT Authentication
+ACCESS_TOKEN_SECRET=<your_access_token_secret>
+ACCESS_TOKEN_EXPIRY=1d
+
+REFRESH_TOKEN_SECRET=<your_refresh_token_secret>
+REFRESH_TOKEN_EXPIRY=10d
+
+# Cloudinary
+CLOUDINARY_CLOUD_NAME=<your_cloudinary_cloud_name>
+CLOUDINARY_API_KEY=<your_cloudinary_api_key>
+CLOUDINARY_API_SECRET=<your_cloudinary_api_secret>
+```
+
+Replace the placeholder values with your actual credentials.
+
+**Important:** Never commit your `.env` file or expose database credentials, JWT secrets, or Cloudinary API secrets.
+
+**5. Start the development server**
+
+```bash
+npm run dev
+```
+
+## Health Check Endpoints
+
+The application exposes health endpoints for monitoring and deployment environments.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/health` | Checks whether the application is alive. |
+| GET | `/health/ready` | Checks whether the application is ready to receive traffic. |
+
+### Liveness Response
+
+```json
+{
+  "status": "ok",
+  "uptime": 120,
+  "timestamp": "2026-12-08T10:00:00.000Z"
+}
+```
+
+### Readiness Response
+
+When the database is connected, the readiness endpoint returns HTTP `200`.
+
+When the database is disconnected or the application is shutting down, it returns HTTP `503`.
+
+## Database Resilience Configuration
+
+The database connection module supports configurable retry and timeout behavior.
+
+| Environment Variable | Default | Description |
+|---|---:|---|
+| `DB_RETRY_DELAY_MS` | 1000 | Initial retry delay in milliseconds. |
+| `DB_MAX_RETRY_DELAY_MS` | 30000 | Maximum retry delay in milliseconds. |
+| `DB_SERVER_SELECTION_TIMEOUT_MS` | 5000 | MongoDB server selection timeout. |
+| `SHUTDOWN_TIMEOUT_MS` | 10000 | Maximum wait for in-flight HTTP requests during shutdown. |
+
+The reconnection mechanism uses exponential backoff to progressively increase retry intervals while limiting the maximum delay.
+
+## Running Tests
+
+Run the automated test suite:
+
+```bash
+npm test
+```
+
+The test suite covers:
+
+- Authentication routes.
+- Health and readiness endpoints.
+- MongoDB connection retry behavior.
+- Recovery after database connection failures.
+- Cancellation of pending retries.
+- Cleanup of late database connections.
+
+## Graceful Shutdown Workflow
+
+The application follows a controlled shutdown process:
+
+1. Receives a `SIGINT` or `SIGTERM` signal.
+2. Marks the application as not ready.
+3. Aborts pending database retry delays.
+4. Stops accepting new HTTP connections.
+5. Waits for ongoing requests to complete.
+6. Forces closure if the shutdown timeout is exceeded.
+7. Disconnects the MongoDB connection.
+
+## Security Considerations
+
+- Passwords are hashed before being stored.
+- Authentication uses JWT access and refresh tokens.
+- Tokens are managed through HTTP-only cookies.
+- Sensitive credentials are configured through environment variables.
+- Production deployments should use a restricted `CORS_ORIGIN` instead of `*`.
+- HTTPS should be enabled in production environments.
+
+## Future Improvements
+
+- API request validation and standardization.
+- Rate limiting and advanced security hardening.
+- Structured application logging.
+- Docker containerization.
+- CI/CD pipeline integration.
+- Production monitoring and observability.
+- API documentation with Swagger/OpenAPI.
+
+## Author
+
+**Deepak Gupta**
+
+- GitHub: [deepak2006gupta](https://github.com/deepak2006gupta)
+
+---
+
+If you find this project useful, consider giving it a ⭐ on GitHub.
