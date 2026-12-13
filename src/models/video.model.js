@@ -41,6 +41,7 @@ const videoSchema = new Schema({
     },
 },{timestamps: true});
 
- videroSchema.plugin(mongooseAggregatePaginate);
+// Enable paginated aggregate queries for video listing endpoints.
+videoSchema.plugin(mongooseAggregatePaginate);
 
 export const Video = mongoose.model("Video", videoSchema);
