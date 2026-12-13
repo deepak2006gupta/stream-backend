@@ -47,7 +47,8 @@ const registerUser = asyncHandler(async (req, res) => {
     const { username, email, fullname, password, } = req.body
 
     //validate user details
-    if(fullname === "" || username === "" || email === "" || password === ""){
+    // Reject absent and whitespace-only required fields before querying MongoDB.
+    if ([fullname, username, email, password].some((value) => typeof value !== "string" || !value.trim())) {
         throw new ApiError(400, "All fields are required");
     }
 
@@ -58,9 +59,10 @@ const registerUser = asyncHandler(async (req, res) => {
 
     if(userExists){
         //delete local files if user already exists
-        const avatarLocalPath = req.files?.avatar[0]?.path
-        const coverImageLocalPath = req.files?.coverImage[0]?.path
+        const avatarLocalPath = req.files?.avatar?.[0]?.path
+        const coverImageLocalPath = req.files?.coverImage?.[0]?.path
 
+        // Remove uploaded temp files when registration stops at duplicate detection.
         if(avatarLocalPath){
             deleteLocalFile(avatarLocalPath)
         }
@@ -70,13 +72,13 @@ const registerUser = asyncHandler(async (req, res) => {
         }
 
         //throw error   
-        console.error("User with email or username already exists", userExists)
         throw new ApiError(409, "User with email or username already exists");
 
     }
 
     //check for images and avatar
-    const avatarLocalPath = req.files?.avatar[0]?.path
+    // Cover images are optional; both file lookups must tolerate missing fields.
+    const avatarLocalPath = req.files?.avatar?.[0]?.path
 
     const coverImageLocalPath = req.files?.coverImage?.[0]?.path
 
@@ -86,7 +88,10 @@ const registerUser = asyncHandler(async (req, res) => {
 
     //upload images to cloudinary and check
     const avatar = await uploadToCloudinary(avatarLocalPath);
-    const coverImage = await uploadToCloudinary(coverImageLocalPath);
+    // Only upload the cover image when the client supplied one.
+    const coverImage = coverImageLocalPath
+        ? await uploadToCloudinary(coverImageLocalPath)
+        : null;
 
     if(!avatar){
         throw new ApiError(400, "Avatar image is required");
@@ -112,7 +117,6 @@ const registerUser = asyncHandler(async (req, res) => {
         throw new ApiError(500, "Error while creating user");
     }
     //console response to user
-    console.log("User registered successfully", createdUser)
     //send response to user
     return res.status(201).json(
             new ApiResponse(200, createdUser, "User registered successfully"),
@@ -140,9 +144,15 @@ const loginUser = asyncHandler(async (req,res) =>{
         throw new ApiError(400, "Username or email is required");
     }
 
-    const user = await User.findOne({
-        $or: [{ username }, { email }]
-    })
+    // Password validation prevents bcrypt from receiving a missing value.
+    if (typeof password !== "string" || !password) {
+        throw new ApiError(400, "Password is required");
+    }
+
+    // Query by the supplied identifier only and normalize case consistently.
+    const user = await User.findOne(username
+        ? { username: username.toLowerCase() }
+        : { email: email.toLowerCase() });
 
     if(!user){
         throw new ApiError(404, "User not found");
