@@ -41,4 +41,14 @@ const uploadToCloudinary = async (filePath) => {
   }
 };
 
-export { uploadToCloudinary , deleteLocalFile };
+// Remove a Cloudinary asset by its stored public ID and resource type.
+const deleteFromCloudinary = async (publicId, resourceType = "image") => {
+  if (!publicId) return;
+
+  return cloudinary.uploader.destroy(publicId, {
+    resource_type: resourceType,
+    invalidate: true,
+  });
+};
+
+export { uploadToCloudinary, deleteLocalFile, deleteFromCloudinary };

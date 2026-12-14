@@ -41,7 +41,8 @@ const userSchema = new Schema(
     ],
     password: {
       type: String,
-      required: [true, "Please provide a password"]
+      required: [true, "Please provide a password"],
+      minlength: [8, "Password must be at least 8 characters"]
     },
     refreshToken: {
       type: String
