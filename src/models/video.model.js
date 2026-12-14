@@ -6,9 +6,15 @@ const videoSchema = new Schema({
         type: String, //cloudnary url
         required: true,
     },
+    videoPublicId: {
+        type: String,
+    },
     thumbnail: {
         type: String, //cloudnary url
         required: true,
+    },
+    thumbnailPublicId: {
+        type: String,
     },
     title: {
         type: String,

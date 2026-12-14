@@ -176,6 +176,21 @@ When the database is connected, the readiness endpoint returns HTTP `200`.
 
 When the database is disconnected or the application is shutting down, it returns HTTP `503`.
 
+## Video API
+
+Video upload requires an access token and multipart form data containing `videoFile`, `thumbnail`, `title`, and `description`. The video and thumbnail are stored in Cloudinary; the video duration and Cloudinary asset IDs are stored with the video record.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/api/v1/videos` | Authenticated | Upload a video and thumbnail. |
+| GET | `/api/v1/videos?page=1&limit=12&q=term` | Public | Browse published videos with search and pagination. |
+| GET | `/api/v1/videos/:videoId` | Public | Retrieve a published video and increment its view count. |
+| GET | `/api/v1/videos/user/:userId` | Public | List a channel's published videos. |
+| PATCH | `/api/v1/videos/:videoId` | Owner | Update title, description, or `isPublished`. |
+| DELETE | `/api/v1/videos/:videoId` | Owner | Delete the video and remove its Cloudinary assets. |
+
+Video upload accepts files up to 100 MB per file. Send the access token as an `Authorization: Bearer <token>` header or in the `accessToken` cookie.
+
 ## Database Resilience Configuration
 
 The database connection module supports configurable retry and timeout behavior.

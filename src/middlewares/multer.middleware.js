@@ -2,6 +2,7 @@ import multer from 'multer';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { ApiError } from '../utils/ApiError.js';
 
 const uploadDirectory = path.resolve('public/temp');
 // Ensure Multer's destination exists before it tries to save an upload.
@@ -19,5 +20,20 @@ const storage = multer.diskStorage({
 })
 
 export const upload = multer({
-   storage: storage, 
-  })
+  storage,
+  limits: {
+    fileSize: 100 * 1024 * 1024,
+    files: 2,
+    fields: 10,
+  },
+  // Accept videos and images only for the matching video endpoint fields.
+  fileFilter: (req, file, cb) => {
+    const isValidType = file.fieldname === "videoFile"
+      ? file.mimetype.startsWith("video/")
+      : file.fieldname === "thumbnail"
+        ? file.mimetype.startsWith("image/")
+        : true;
+
+    cb(isValidType ? null : new ApiError(400, "Unsupported upload file type"), isValidType);
+  },
+});

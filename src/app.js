@@ -26,9 +26,32 @@ app.use(cookieParser());
 //routes import
 import userRoutes from './routes/user.routes.js';
 import healthRoutes from './routes/health.routes.js';
+import videoRoutes from './routes/video.routes.js';
 
 //routes declaration
 app.use("/api/v1/users", userRoutes);
+app.use("/api/v1/videos", videoRoutes);
 app.use("/health", healthRoutes);
+
+// Return application errors as a consistent JSON response.
+app.use((error, req, res, next) => {
+    if (res.headersSent) return next(error);
+
+    // Map common ODM and multipart errors to client-safe status codes.
+    const statusCode = error.statusCode || error.status
+        || (error.code === 11000 ? 409 : 0)
+        || (error.name === "MulterError" || error.name === "ValidationError" || error.name === "CastError" ? 400 : 500);
+    const message = statusCode >= 500
+        ? "Internal server error"
+        : error.code === 11000
+        ? "A record with that value already exists"
+        : error.message || "Internal server error";
+
+    return res.status(statusCode).json({
+        success: false,
+        message,
+        errors: statusCode >= 500 ? [] : error.errors || [],
+    });
+});
 
 export { app };
