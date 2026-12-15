@@ -191,6 +191,18 @@ Video upload requires an access token and multipart form data containing `videoF
 
 Video upload accepts files up to 100 MB per file. Send the access token as an `Authorization: Bearer <token>` header or in the `accessToken` cookie.
 
+## Subscription API
+
+Subscriptions belong to the authenticated user making the request. A channel's public summary exposes only its subscriber count; subscriber identities are not public.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/api/v1/subscriptions/:channelId` | Authenticated | Subscribe to a channel. Duplicate requests return `409`. |
+| DELETE | `/api/v1/subscriptions/:channelId` | Authenticated | Unsubscribe from a channel. Repeating the request is safe. |
+| GET | `/api/v1/subscriptions/channel/:channelId` | Public | Get the channel's subscriber count. |
+| GET | `/api/v1/subscriptions/status/:channelId` | Authenticated | Get the current user's subscription status and the count. |
+| GET | `/api/v1/subscriptions/subscribed` | Authenticated | List the current user's subscribed channels. |
+
 ## Database Resilience Configuration
 
 The database connection module supports configurable retry and timeout behavior.

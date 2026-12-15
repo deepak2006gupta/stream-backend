@@ -16,4 +16,8 @@ const subscriptionSchema = new Schema({
 // Prevent the same user from subscribing to a channel more than once.
 subscriptionSchema.index({ subscriberId: 1, channelId: 1 }, { unique: true });
 
+// Support efficient channel subscriber counts and subscriber-channel listings.
+subscriptionSchema.index({ channelId: 1, createdAt: -1 });
+subscriptionSchema.index({ subscriberId: 1, createdAt: -1 });
+
 export const Subscription = mongoose.model("Subscription", subscriptionSchema);
