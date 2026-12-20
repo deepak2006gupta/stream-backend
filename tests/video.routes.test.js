@@ -94,9 +94,42 @@ describe("Video routes", () => {
     expect(channelResponse.status).toBe(200);
     expect(channelResponse.body.data).toHaveLength(1);
 
-    const viewResponse = await request(app).get(`/api/v1/videos/${videoId}`);
+    const viewResponse = await request(app)
+      .get(`/api/v1/videos/${videoId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
     expect(viewResponse.status).toBe(200);
     expect(viewResponse.body.data.views).toBe(1);
+
+    const watchHistory = await User.findById(owner._id).select("watchHistory");
+    expect(watchHistory.watchHistory.map((id) => id.toString())).toEqual([videoId]);
+
+    const duplicateWatch = await request(app)
+      .post(`/api/v1/users/watch-history/${videoId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(duplicateWatch.status).toBe(200);
+
+    const historyResponse = await request(app)
+      .get("/api/v1/users/watch-history?page=1&limit=1")
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(historyResponse.status).toBe(200);
+    expect(historyResponse.body.data.videos).toHaveLength(1);
+    expect(historyResponse.body.data.videos[0]._id).toBe(videoId);
+
+    const removeHistoryResponse = await request(app)
+      .delete(`/api/v1/users/watch-history/${videoId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(removeHistoryResponse.status).toBe(200);
+
+    await request(app)
+      .post(`/api/v1/users/watch-history/${videoId}`)
+      .set("Authorization", `Bearer ${ownerToken}`);
+    const clearHistoryResponse = await request(app)
+      .delete("/api/v1/users/watch-history")
+      .set("Authorization", `Bearer ${ownerToken}`);
+    expect(clearHistoryResponse.status).toBe(200);
+
+    const clearedHistory = await User.findById(owner._id).select("watchHistory");
+    expect(clearedHistory.watchHistory).toHaveLength(0);
 
     const unauthorizedUpdate = await request(app)
       .patch(`/api/v1/videos/${videoId}`)
@@ -133,5 +166,29 @@ describe("Video routes", () => {
     expect(deleteResponse.status).toBe(200);
     expect(deleteFromCloudinary).toHaveBeenCalledTimes(2);
     expect(await Video.countDocuments()).toBe(0);
+  });
+
+  it("keeps only the 100 most recently watched videos", async () => {
+    const videos = await Video.insertMany(Array.from({ length: 101 }, (_, index) => ({
+      videoFile: `https://media.example.test/video-${index}.mp4`,
+      thumbnail: `https://media.example.test/thumbnail-${index}.jpg`,
+      title: `video ${index}`,
+      description: `description ${index}`,
+      duration: 30,
+      uploadedBy: owner._id,
+    })));
+
+    // Record every view in order to verify the configured history cap and recency.
+    for (const video of videos) {
+      const response = await request(app)
+        .post(`/api/v1/users/watch-history/${video._id}`)
+        .set("Authorization", `Bearer ${ownerToken}`);
+      expect(response.status).toBe(200);
+    }
+
+    const savedUser = await User.findById(owner._id).select("watchHistory");
+    expect(savedUser.watchHistory).toHaveLength(100);
+    expect(savedUser.watchHistory[0].toString()).toBe(videos[100]._id.toString());
+    expect(savedUser.watchHistory[99].toString()).toBe(videos[1]._id.toString());
   });
 });

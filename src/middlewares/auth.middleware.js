@@ -26,3 +26,24 @@ export const verifyJWT = asyncHandler(async (req, res, next) => {
     }
 
 })
+
+// Attach a valid signed-in user when present while keeping public video reads anonymous.
+export const optionalJWT = asyncHandler(async (req, res, next) => {
+    const token = req.cookies?.accessToken
+        || req.header("Authorization")?.replace("Bearer ", "");
+
+    if (!token) return next();
+
+    let decodedToken;
+    try {
+        decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+    } catch {
+        throw new ApiError(401, "Unauthorized: Invalid access token");
+    }
+
+    const user = await User.findById(decodedToken?._id).select("-password -refreshToken");
+    if (!user) throw new ApiError(401, "Unauthorized: Invalid access token");
+
+    req.user = user;
+    return next();
+});
