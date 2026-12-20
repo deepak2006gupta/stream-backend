@@ -13,6 +13,11 @@ A scalable, production-oriented REST API backend for a YouTube-like video-sharin
 - User profile retrieval and updates.
 - Avatar and cover image uploads using Cloudinary.
 
+### Videos, Subscriptions, and Watch History
+- Authenticated video uploads with public browsing and owner-managed metadata.
+- Channel subscriptions with private subscription lists and public subscriber counts.
+- Private, recent-first watch history for signed-in users.
+
 ### Database Resilience
 - Automatic MongoDB reconnection with exponential backoff.
 - Configurable retry intervals and maximum retry delays.
@@ -59,19 +64,28 @@ stream-backend/
 ├── public/
 ├── src/
 │   ├── controllers/
+│   │   ├── subscription.controller.js
+│   │   ├── user.controller.js
+│   │   ├── video.controller.js
+│   │   └── watchHistory.controller.js
 │   ├── db/
 │   │   └── index.js
 │   ├── middlewares/
 │   ├── models/
 │   ├── routes/
-│   │   └── health.routes.js
+│   │   ├── health.routes.js
+│   │   ├── subscription.routes.js
+│   │   ├── user.routes.js
+│   │   └── video.routes.js
 │   ├── utils/
 │   ├── app.js
 │   └── index.js
 ├── tests/
 │   ├── auth.routes.test.js
 │   ├── db.connection.test.js
-│   └── health.routes.test.js
+│   ├── health.routes.test.js
+│   ├── subscription.routes.test.js
+│   └── video.routes.test.js
 ├── .env
 ├── .gitignore
 └── package.json
@@ -184,7 +198,7 @@ Video upload requires an access token and multipart form data containing `videoF
 |---|---|---|---|
 | POST | `/api/v1/videos` | Authenticated | Upload a video and thumbnail. |
 | GET | `/api/v1/videos?page=1&limit=12&q=term` | Public | Browse published videos with search and pagination. |
-| GET | `/api/v1/videos/:videoId` | Public | Retrieve a published video and increment its view count. |
+| GET | `/api/v1/videos/:videoId` | Public | Retrieve a published video and increment its view count; signed-in views are added to watch history. |
 | GET | `/api/v1/videos/user/:userId` | Public | List a channel's published videos. |
 | PATCH | `/api/v1/videos/:videoId` | Owner | Update title, description, or `isPublished`. |
 | DELETE | `/api/v1/videos/:videoId` | Owner | Delete the video and remove its Cloudinary assets. |
@@ -202,6 +216,17 @@ Subscriptions belong to the authenticated user making the request. A channel's p
 | GET | `/api/v1/subscriptions/channel/:channelId` | Public | Get the channel's subscriber count. |
 | GET | `/api/v1/subscriptions/status/:channelId` | Authenticated | Get the current user's subscription status and the count. |
 | GET | `/api/v1/subscriptions/subscribed` | Authenticated | List the current user's subscribed channels. |
+
+## Watch History API
+
+Watch history is private to each account, ordered with the most recently watched video first, and capped at 100 entries. Viewing a video while signed in records it automatically.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| GET | `/api/v1/users/watch-history?page=1&limit=20` | Authenticated | List recent published videos from watch history. |
+| POST | `/api/v1/users/watch-history/:videoId` | Authenticated | Add a published video to recent history. |
+| DELETE | `/api/v1/users/watch-history/:videoId` | Authenticated | Remove one video from history. |
+| DELETE | `/api/v1/users/watch-history` | Authenticated | Clear all watch history. |
 
 ## Database Resilience Configuration
 
@@ -227,6 +252,7 @@ npm test
 The test suite covers:
 
 - Authentication routes.
+- Video, subscription, and watch-history routes.
 - Health and readiness endpoints.
 - MongoDB connection retry behavior.
 - Recovery after database connection failures.

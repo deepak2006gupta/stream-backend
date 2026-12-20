@@ -9,6 +9,7 @@ import {
   deleteLocalFile,
   uploadToCloudinary,
 } from "../utils/FileUpload.js";
+import { recordVideoInWatchHistory } from "./watchHistory.controller.js";
 
 // Clean up uploaded temporary files when validation or persistence fails.
 const cleanUploadedFiles = (files = []) => {
@@ -128,6 +129,9 @@ const getVideoById = asyncHandler(async (req, res) => {
   ).populate("uploadedBy", "username fullname avatar");
 
   if (!video) throw new ApiError(404, "Video not found");
+
+  // Record the view in recent history only when the reader is signed in.
+  if (req.user) await recordVideoInWatchHistory(req.user._id, video._id);
 
   return res.status(200).json(new ApiResponse(200, "Video retrieved", video));
 });

@@ -7,7 +7,7 @@ import {
   publishVideo,
   updateVideo,
 } from "../controllers/video.controller.js";
-import { verifyJWT } from "../middlewares/auth.middleware.js";
+import { optionalJWT, verifyJWT } from "../middlewares/auth.middleware.js";
 import { upload } from "../middlewares/multer.middleware.js";
 
 const router = Router();
@@ -26,7 +26,7 @@ router.post(
 // Expose public browsing, channel listing, and individual video views.
 router.get("/", getVideos);
 router.get("/user/:userId", getUserVideos);
-router.get("/:videoId", getVideoById);
+router.get("/:videoId", optionalJWT, getVideoById);
 
 // Limit updates and deletion to authenticated video owners.
 router.patch("/:videoId", verifyJWT, updateVideo);
