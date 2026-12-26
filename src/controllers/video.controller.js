@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { Comment } from "../models/comment.model.js";
 import { Video } from "../models/video.model.js";
 import { User } from "../models/user.model.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -133,7 +134,11 @@ const getVideoById = asyncHandler(async (req, res) => {
   // Record the view in recent history only when the reader is signed in.
   if (req.user) await recordVideoInWatchHistory(req.user._id, video._id);
 
-  return res.status(200).json(new ApiResponse(200, "Video retrieved", video));
+  const commentCount = await Comment.countDocuments({ videoId: video._id });
+  const videoDetails = video.toObject();
+  videoDetails.commentCount = commentCount;
+
+  return res.status(200).json(new ApiResponse(200, "Video retrieved", videoDetails));
 });
 
 // Allow the uploader to update only supported video metadata fields.

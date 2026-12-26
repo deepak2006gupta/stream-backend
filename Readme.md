@@ -228,6 +228,19 @@ Watch history is private to each account, ordered with the most recently watched
 | DELETE | `/api/v1/users/watch-history/:videoId` | Authenticated | Remove one video from history. |
 | DELETE | `/api/v1/users/watch-history` | Authenticated | Clear all watch history. |
 
+## Comments API
+
+Comments are attached to published videos and authored by the signed-in user. Replies use a parent comment ID and are limited to one level. Deleting a top-level comment also deletes its replies. Video detail responses include a total `commentCount`.
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/api/v1/videos/:videoId/comments` | Authenticated | Create a top-level comment. |
+| GET | `/api/v1/videos/:videoId/comments?page=1&limit=20` | Public | List top-level comments with reply counts. |
+| POST | `/api/v1/comments/:commentId/replies` | Authenticated | Reply to a top-level comment. |
+| GET | `/api/v1/comments/:commentId/replies?page=1&limit=20` | Public | List a comment's replies. |
+| PATCH | `/api/v1/comments/:commentId` | Author | Edit comment text. |
+| DELETE | `/api/v1/comments/:commentId` | Author | Delete a comment and its replies. |
+
 ## Database Resilience Configuration
 
 The database connection module supports configurable retry and timeout behavior.

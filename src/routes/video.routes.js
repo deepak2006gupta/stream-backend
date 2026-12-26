@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { createVideoComment, getVideoComments } from "../controllers/comment.controller.js";
 import {
   deleteVideo,
   getVideoById,
@@ -26,6 +27,8 @@ router.post(
 // Expose public browsing, channel listing, and individual video views.
 router.get("/", getVideos);
 router.get("/user/:userId", getUserVideos);
+router.get("/:videoId/comments", getVideoComments);
+router.post("/:videoId/comments", verifyJWT, createVideoComment);
 router.get("/:videoId", optionalJWT, getVideoById);
 
 // Limit updates and deletion to authenticated video owners.
