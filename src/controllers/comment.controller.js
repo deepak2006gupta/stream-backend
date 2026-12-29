@@ -1,9 +1,11 @@
 import mongoose from "mongoose";
 import { Comment } from "../models/comment.model.js";
+import { Like } from "../models/like.model.js";
 import { Video } from "../models/video.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { withLikeCounts } from "../utils/likeCounts.js";
 
 // Reject malformed IDs before comment and video queries reach MongoDB.
 const validateObjectId = (id, label) => {
@@ -74,7 +76,8 @@ const getVideoComments = asyncHandler(async (req, res) => {
     replyCounts.map(({ _id, count }) => [_id.toString(), count]),
   );
 
-  const commentsWithReplyCounts = comments.map((comment) => ({
+  const commentsWithLikes = await withLikeCounts("Comment", comments);
+  const commentsWithReplyCounts = commentsWithLikes.map((comment) => ({
     ...comment,
     replyCount: replyCountByCommentId.get(comment._id.toString()) || 0,
   }));
@@ -103,7 +106,9 @@ const createVideoComment = asyncHandler(async (req, res) => {
   const populatedComment = await Comment.findById(comment._id)
     .populate("userId", "username fullname avatar");
 
-  return res.status(201).json(new ApiResponse(201, "Comment created", populatedComment));
+  return res.status(201).json(new ApiResponse(201, "Comment created", {
+    ...populatedComment.toObject(), likeCount: 0,
+  }));
 });
 
 // List replies for a top-level comment in chronological order.
@@ -129,8 +134,9 @@ const getCommentReplies = asyncHandler(async (req, res) => {
     Comment.countDocuments(filter),
   ]);
 
+  const repliesWithLikes = await withLikeCounts("Comment", replies);
   return res.status(200).json(new ApiResponse(200, "Comment replies retrieved", {
-    replies,
+    replies: repliesWithLikes,
     page,
     limit,
     totalReplies,
@@ -160,7 +166,9 @@ const createCommentReply = asyncHandler(async (req, res) => {
   const populatedReply = await Comment.findById(reply._id)
     .populate("userId", "username fullname avatar");
 
-  return res.status(201).json(new ApiResponse(201, "Reply created", populatedReply));
+  return res.status(201).json(new ApiResponse(201, "Reply created", {
+    ...populatedReply.toObject(), likeCount: 0,
+  }));
 });
 
 // Allow authors to edit comment text while validating the stored content.
@@ -176,7 +184,8 @@ const updateComment = asyncHandler(async (req, res) => {
 
   if (!comment) throw new ApiError(404, "Comment not found");
 
-  return res.status(200).json(new ApiResponse(200, "Comment updated", comment));
+  const [commentWithLikes] = await withLikeCounts("Comment", [comment]);
+  return res.status(200).json(new ApiResponse(200, "Comment updated", commentWithLikes));
 });
 
 // Allow authors to delete their comment and any direct replies in its thread.
@@ -189,12 +198,14 @@ const deleteComment = asyncHandler(async (req, res) => {
 
   if (!comment) throw new ApiError(404, "Comment not found");
 
-  const deleted = await Comment.deleteMany({
+  const threadIds = await Comment.distinct("_id", {
     $or: [
       { _id: comment._id },
       { parentCommentId: comment._id },
     ],
   });
+  const deleted = await Comment.deleteMany({ _id: { $in: threadIds } });
+  await Like.deleteMany({ targetModel: "Comment", targetId: { $in: threadIds } });
 
   return res.status(200).json(new ApiResponse(200, "Comment thread deleted", {
     commentId: comment._id,
