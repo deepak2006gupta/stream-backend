@@ -241,6 +241,19 @@ Comments are attached to published videos and authored by the signed-in user. Re
 | PATCH | `/api/v1/comments/:commentId` | Author | Edit comment text. |
 | DELETE | `/api/v1/comments/:commentId` | Author | Delete a comment and its replies. |
 
+## Likes API
+
+Signed-in users can like videos and comments, including replies. Repeating a like or unlike request is safe. Video and comment responses include `likeCount`.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/likes/videos/:targetId` | Get the current user's video like status and count. |
+| PUT | `/api/v1/likes/videos/:targetId` | Like a video. |
+| DELETE | `/api/v1/likes/videos/:targetId` | Unlike a video. |
+| GET | `/api/v1/likes/comments/:targetId` | Get the current user's comment like status and count. |
+| PUT | `/api/v1/likes/comments/:targetId` | Like a comment or reply. |
+| DELETE | `/api/v1/likes/comments/:targetId` | Unlike a comment or reply. |
+
 ## Database Resilience Configuration
 
 The database connection module supports configurable retry and timeout behavior.

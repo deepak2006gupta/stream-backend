@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { app } from "../src/app.js";
 import { Comment } from "../src/models/comment.model.js";
+import { Like } from "../src/models/like.model.js";
 import { User } from "../src/models/user.model.js";
 import { Video } from "../src/models/video.model.js";
 
@@ -20,6 +21,7 @@ beforeAll(async () => {
   process.env.ACCESS_TOKEN_EXPIRY = "15m";
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
+  await Like.init();
 });
 
 beforeEach(async () => {
@@ -63,6 +65,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await Promise.all([
+    Like.deleteMany({}),
     Comment.deleteMany({}),
     Video.deleteMany({}),
     User.deleteMany({}),
@@ -75,6 +78,31 @@ afterAll(async () => {
 });
 
 describe("Comment routes", () => {
+  it("tracks video and comment likes without duplicates", async () => {
+    const comment = await Comment.create({
+      videoId: publishedVideo._id,
+      userId: author._id,
+      content: "A comment to like",
+    });
+    const videoLikePath = `/api/v1/likes/videos/${publishedVideo._id}`;
+    const commentLikePath = `/api/v1/likes/comments/${comment._id}`;
+    const authorization = `Bearer ${otherUserToken}`;
+
+    await request(app).put(videoLikePath).set("Authorization", authorization).expect(200);
+    const repeatedLike = await request(app).put(videoLikePath).set("Authorization", authorization);
+    expect(repeatedLike.body.data).toMatchObject({ liked: true, likeCount: 1 });
+
+    await request(app).put(commentLikePath).set("Authorization", authorization).expect(200);
+    const comments = await request(app).get(`/api/v1/videos/${publishedVideo._id}/comments`);
+    expect(comments.body.data.comments[0].likeCount).toBe(1);
+    const video = await request(app).get(`/api/v1/videos/${publishedVideo._id}`);
+    expect(video.body.data.likeCount).toBe(1);
+
+    const unlike = await request(app).delete(commentLikePath).set("Authorization", authorization);
+    expect(unlike.body.data).toMatchObject({ liked: false, likeCount: 0 });
+    const status = await request(app).get(videoLikePath).set("Authorization", authorization);
+    expect(status.body.data).toMatchObject({ liked: true, likeCount: 1 });
+  });
   it("creates and lists top-level comments on published videos", async () => {
     const unauthenticated = await request(app)
       .post(`/api/v1/videos/${publishedVideo._id}/comments`)

@@ -4,6 +4,7 @@ import { Video } from "../models/video.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { withLikeCounts } from "../utils/likeCounts.js";
 
 const MAX_WATCH_HISTORY_ITEMS = 100;
 
@@ -97,9 +98,10 @@ const getWatchHistory = asyncHandler(async (req, res) => {
 
   const videos = (user.watchHistory || []).filter(Boolean);
   const startIndex = (page - 1) * limit;
+  const videosWithLikes = await withLikeCounts("Video", videos.slice(startIndex, startIndex + limit));
 
   return res.status(200).json(new ApiResponse(200, "Watch history retrieved", {
-    videos: videos.slice(startIndex, startIndex + limit),
+    videos: videosWithLikes,
     page,
     limit,
     totalVideos: videos.length,

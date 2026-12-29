@@ -1,10 +1,12 @@
 import mongoose from "mongoose";
 import { Comment } from "../models/comment.model.js";
+import { Like } from "../models/like.model.js";
 import { Video } from "../models/video.model.js";
 import { User } from "../models/user.model.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
+import { withLikeCounts } from "../utils/likeCounts.js";
 import {
   deleteFromCloudinary,
   deleteLocalFile,
@@ -68,7 +70,7 @@ const publishVideo = asyncHandler(async (req, res) => {
     videoSaved = true;
 
     return res.status(201).json(
-      new ApiResponse(201, "Video uploaded successfully", video),
+      new ApiResponse(201, "Video uploaded successfully", { ...video.toObject(), likeCount: 0 }),
     );
   } finally {
     // Remove Cloudinary assets created by an upload that did not save its record.
@@ -110,8 +112,9 @@ const getVideos = asyncHandler(async (req, res) => {
     Video.countDocuments(filter),
   ]);
 
+  const videosWithLikes = await withLikeCounts("Video", videos);
   return res.status(200).json(new ApiResponse(200, "Videos retrieved", {
-    videos,
+    videos: videosWithLikes,
     page,
     limit,
     totalVideos,
@@ -134,9 +137,13 @@ const getVideoById = asyncHandler(async (req, res) => {
   // Record the view in recent history only when the reader is signed in.
   if (req.user) await recordVideoInWatchHistory(req.user._id, video._id);
 
-  const commentCount = await Comment.countDocuments({ videoId: video._id });
+  const [commentCount, likeCount] = await Promise.all([
+    Comment.countDocuments({ videoId: video._id }),
+    Like.countDocuments({ targetModel: "Video", targetId: video._id }),
+  ]);
   const videoDetails = video.toObject();
   videoDetails.commentCount = commentCount;
+  videoDetails.likeCount = likeCount;
 
   return res.status(200).json(new ApiResponse(200, "Video retrieved", videoDetails));
 });
@@ -175,7 +182,8 @@ const updateVideo = asyncHandler(async (req, res) => {
 
   if (!video) throw new ApiError(404, "Video not found");
 
-  return res.status(200).json(new ApiResponse(200, "Video updated", video));
+  const [videoWithLikes] = await withLikeCounts("Video", [video]);
+  return res.status(200).json(new ApiResponse(200, "Video updated", videoWithLikes));
 });
 
 // Delete an owned video record and clean up its stored Cloudinary assets.
@@ -187,6 +195,13 @@ const deleteVideo = asyncHandler(async (req, res) => {
   });
 
   if (!video) throw new ApiError(404, "Video not found");
+
+  // Remove likes attached to the deleted video and its comments.
+  const commentIds = await Comment.distinct("_id", { videoId: video._id });
+  await Promise.all([
+    Like.deleteMany({ targetModel: "Video", targetId: video._id }),
+    Like.deleteMany({ targetModel: "Comment", targetId: { $in: commentIds } }),
+  ]);
 
   const cleanupResults = await Promise.allSettled([
     deleteFromCloudinary(video.videoPublicId, "video"),
@@ -215,7 +230,8 @@ const getUserVideos = asyncHandler(async (req, res) => {
     .sort({ createdAt: -1 })
     .populate("uploadedBy", "username fullname avatar");
 
-  return res.status(200).json(new ApiResponse(200, "Channel videos retrieved", videos));
+  const videosWithLikes = await withLikeCounts("Video", videos);
+  return res.status(200).json(new ApiResponse(200, "Channel videos retrieved", videosWithLikes));
 });
 
 export { publishVideo, getVideos, getVideoById, updateVideo, deleteVideo, getUserVideos };
