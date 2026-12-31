@@ -254,6 +254,17 @@ Signed-in users can like videos and comments, including replies. Repeating a lik
 | PUT | `/api/v1/likes/comments/:targetId` | Like a comment or reply. |
 | DELETE | `/api/v1/likes/comments/:targetId` | Unlike a comment or reply. |
 
+## Channel Profiles API
+
+Channels use the account username as their public address. Profile updates accept `fullname` and `description`. Avatar and cover uploads use the existing user endpoints.
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/channels?q=film&page=1&limit=20` | Search public channels by username or name. |
+| GET | `/api/v1/channels/:username` | Get a public profile with subscriber and published-video counts. |
+| GET | `/api/v1/channels/:username/videos?page=1&limit=20` | List published videos with like counts. |
+| PATCH | `/api/v1/channels/me` | Update the signed-in user's display name or description. |
+
 ## Database Resilience Configuration
 
 The database connection module supports configurable retry and timeout behavior.

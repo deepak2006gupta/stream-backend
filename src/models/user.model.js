@@ -33,6 +33,13 @@ const userSchema = new Schema(
     coverImage: {
       type: String
     },
+    // Store the public description shown on the channel page.
+    channelDescription: {
+      type: String,
+      trim: true,
+      maxlength: [1000, "Channel description cannot exceed 1000 characters"],
+      default: ""
+    },
     watchHistory: [
       {
         type: Schema.Types.ObjectId,
