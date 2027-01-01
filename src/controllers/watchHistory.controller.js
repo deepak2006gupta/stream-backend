@@ -16,7 +16,7 @@ const validateVideoId = (videoId) => {
 };
 
 // Move a video to the front of history atomically and cap stored history size.
-const addVideoToUserHistory = async (userId, videoId) => {
+const recordVideoInWatchHistory = async (userId, videoId) => {
   const videoObjectId = new mongoose.Types.ObjectId(videoId);
 
   const result = await User.updateOne(
@@ -50,11 +50,6 @@ const addVideoToUserHistory = async (userId, videoId) => {
   if (result.matchedCount === 0) throw new ApiError(404, "User not found");
 };
 
-// Record a video after the caller has confirmed it is published and viewable.
-const recordVideoInWatchHistory = async (userId, videoId) => {
-  await addVideoToUserHistory(userId, videoId);
-};
-
 // Record an explicit watch event for a published video.
 const recordWatchHistory = asyncHandler(async (req, res) => {
   validateVideoId(req.params.videoId);
@@ -65,7 +60,7 @@ const recordWatchHistory = asyncHandler(async (req, res) => {
 
   if (!video) throw new ApiError(404, "Video not found");
 
-  await addVideoToUserHistory(req.user._id, video._id);
+  await recordVideoInWatchHistory(req.user._id, video._id);
 
   return res.status(200).json(new ApiResponse(200, "Watch history updated", {
     videoId: video._id,

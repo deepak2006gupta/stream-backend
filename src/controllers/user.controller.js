@@ -44,25 +44,11 @@ const cleanRegistrationUploads = (req) => {
 };
 
 const registerUser = asyncHandler(async (req, res) => {
-    /*steps to registeruser:
-    1.get user details from user
-    2.validate user details
-    3.cherck if user already exists(unsername/email)
-    4.check for images and avatar
-    5.upload images,avatar to cloudinary and check
-    6.create user object - create entry in database
-    7.remove password and refresh token from user object
-    8.check if user created successfully
-    9.send response to user
-    */
-
-    //user details from user
     const { username, email, fullname, password } = req.body || {};
     const normalizedUsername = typeof username === "string" ? username.trim().toLowerCase() : "";
     const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : "";
     const normalizedFullname = typeof fullname === "string" ? fullname.trim() : "";
 
-    //validate user details
     // Reject absent and whitespace-only required fields before querying MongoDB.
     if ([normalizedFullname, normalizedUsername, normalizedEmail, password].some((value) => typeof value !== "string" || !value.trim())) {
         cleanRegistrationUploads(req);
@@ -79,31 +65,17 @@ const registerUser = asyncHandler(async (req, res) => {
         throw new ApiError(400, "A valid email address is required");
     }
 
-    //check user exit
     const userExists = await User.findOne({
         $or: [{ username: normalizedUsername }, { email: normalizedEmail }]
     })
 
     if(userExists){
-        //delete local files if user already exists
-        const avatarLocalPath = req.files?.avatar?.[0]?.path
-        const coverImageLocalPath = req.files?.coverImage?.[0]?.path
-
         // Remove uploaded temp files when registration stops at duplicate detection.
-        if(avatarLocalPath){
-            deleteLocalFile(avatarLocalPath)
-        }
-
-        if(coverImageLocalPath){
-            deleteLocalFile(coverImageLocalPath)
-        }
-
-        //throw error   
+        cleanRegistrationUploads(req);
         throw new ApiError(409, "User with email or username already exists");
 
     }
 
-    //check for images and avatar
     // Cover images are optional; both file lookups must tolerate missing fields.
     const avatarLocalPath = req.files?.avatar?.[0]?.path
 
@@ -114,7 +86,6 @@ const registerUser = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Avatar image is required");
     }
 
-    //upload images to cloudinary and check
     const avatar = await uploadToCloudinary(avatarLocalPath);
     // Only upload the cover image when the client supplied one.
     const coverImage = coverImageLocalPath
@@ -125,7 +96,6 @@ const registerUser = asyncHandler(async (req, res) => {
         throw new ApiError(400, "Avatar image is required");
     }
 
-    //create user object - create entry in database
     const user = await User.create({
         username: normalizedUsername,
         email: normalizedEmail,
@@ -136,7 +106,6 @@ const registerUser = asyncHandler(async (req, res) => {
 
     });
 
-    //check if user created successfully and remove password and refresh token from user object
     const createdUser = await User.findById(user._id).select(
         "-password -refreshToken"
     )
@@ -144,8 +113,6 @@ const registerUser = asyncHandler(async (req, res) => {
         console.error("Error while creating user", user)
         throw new ApiError(500, "Error while creating user");
     }
-    //console response to user
-    //send response to user
     return res.status(201).json(
             new ApiResponse(201, "User registered successfully", createdUser),
         
@@ -154,18 +121,6 @@ const registerUser = asyncHandler(async (req, res) => {
 });
 
 const loginUser = asyncHandler(async (req,res) =>{
-/*steps to loginuser:
-1.get user details from user{
-    username,email,password,captchaToken
-    }
-2.get username or email
-2.2 get captchaToken and verify it
-3.check if user exists
-4.validate password
-5.generate access token and refresh token
-6.send secure cookie with refresh token
-*/
-
     const { username, email, password } = req.body || {};
 
     const hasUsername = typeof username === "string" && Boolean(username.trim());
@@ -200,7 +155,6 @@ const loginUser = asyncHandler(async (req,res) =>{
     }
 
     const cookieOptions = authCookieOptions;
-    console.log("User logged in successfully", logeduser.username)
     return res
     .status(200)
     .cookie("accessToken",accessToken,cookieOptions)
@@ -219,7 +173,6 @@ const logoutUser = asyncHandler(async (req, res) => {
         {returnDocument: "after"},
     );
     const cookieOptions = authCookieOptions;
-    console.log("User logged out successfully", req.user.username || req.user.email)
     return res.status(200)
     .clearCookie("accessToken", cookieOptions)
     .clearCookie("refreshToken", cookieOptions)
@@ -284,7 +237,6 @@ const changeCurrentPassword = asyncHandler(async (req, res) => {
 
     user.password = newPassword;
     await user.save();
-    console.log("Password changed successfully", user.username)
 
     return res.status(200).json(
         new ApiResponse(
@@ -304,7 +256,6 @@ const getCurrentUser = asyncHandler(async (req, res) => {
         throw new ApiError(404, "User not found");
     }
 
-    console.log("Current user fetched successfully", user.username || user.email)
     return res.status(200).json(
         new ApiResponse(
             200,
@@ -348,7 +299,6 @@ const updateAccountDetails = asyncHandler(async (req, res) => {
         throw new ApiError(404, "User not found");
     }
 
-    console.log("Current user account details updated successfully", user.username || user.email)
     return res.status(200).json(
         new ApiResponse(
             200,
@@ -382,7 +332,6 @@ const updateUserAvatar = asyncHandler(async (req, res) => {
         throw new ApiError(404, "User not found");
     }
 
-    console.log("Current user avatar updated successfully", user.username || user.email)
     return res.status(200).json(
         new ApiResponse(
             200,
@@ -413,7 +362,6 @@ const updateUserCoverImage = asyncHandler(async (req, res) => {
         throw new ApiError(404, "User not found");
     }
 
-    console.log("Current user cover image updated successfully", user.username || user.email)
     return res.status(200).json(
         new ApiResponse(
             200,
@@ -460,7 +408,6 @@ const resetUserPassword = asyncHandler(async (req, res) => {
 
     const updatedUser = await User.findById(req.user?._id).select("-password -refreshToken");
 
-    console.log("Current user password reset successfully", user.username || user.email)
     return res.status(200).json(
         new ApiResponse(
             200,
