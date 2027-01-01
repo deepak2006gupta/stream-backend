@@ -1,5 +1,4 @@
 import mongoose, {Schema} from 'mongoose';
-import mongooseAggregatePaginate from 'mongoose-aggregate-paginate-v2';
 
 const videoSchema = new Schema({
     videoFile: {
@@ -46,8 +45,5 @@ const videoSchema = new Schema({
         required: true,
     },
 },{timestamps: true});
-
-// Enable paginated aggregate queries for video listing endpoints.
-videoSchema.plugin(mongooseAggregatePaginate);
 
 export const Video = mongoose.model("Video", videoSchema);
